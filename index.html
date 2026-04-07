@@ -1,0 +1,765 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Five Nights at Freddy's 2D</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Creepster&family=Special+Elite&display=swap');
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: #000;
+    font-family: 'Special Elite', serif;
+    overflow: hidden;
+    width: 100vw; height: 100vh;
+    display: flex; align-items: center; justify-content: center;
+  }
+
+  canvas { display: none; }
+
+  /* ── SCREENS ── */
+  .screen {
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    transition: opacity .6s;
+  }
+  .screen.hidden { opacity: 0; pointer-events: none; }
+
+  /* ── TITLE ── */
+  #titleScreen {
+    background: radial-gradient(ellipse at center, #1a0a00 0%, #000 70%);
+  }
+  #titleScreen h1 {
+    font-family: 'Creepster', cursive;
+    font-size: clamp(2rem, 6vw, 5rem);
+    color: #ff2200;
+    text-shadow: 0 0 30px #ff0000, 0 0 60px #880000;
+    letter-spacing: 4px;
+    text-align: center;
+    animation: flicker 3s infinite;
+  }
+  #titleScreen h2 {
+    font-family: 'Creepster', cursive;
+    font-size: clamp(1rem, 3vw, 2.5rem);
+    color: #cc8800;
+    text-shadow: 0 0 15px #ff6600;
+    margin: .3em 0 2em;
+    letter-spacing: 6px;
+  }
+  .btn {
+    padding: .8em 2.5em;
+    font-family: 'Special Elite', serif;
+    font-size: clamp(.9rem, 2vw, 1.4rem);
+    background: transparent;
+    border: 2px solid #ff2200;
+    color: #ff2200;
+    cursor: pointer;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    transition: all .3s;
+    margin: .4em;
+  }
+  .btn:hover { background: #ff2200; color: #000; box-shadow: 0 0 20px #ff2200; }
+
+  .lore {
+    max-width: 500px; text-align: center;
+    color: #885533; font-size: .85rem; line-height: 1.7;
+    margin-top: 2em; padding: 0 1em;
+  }
+
+  /* ── GAME ── */
+  #gameScreen {
+    background: #000;
+    flex-direction: column;
+  }
+
+  /* Office */
+  #officeWrapper {
+    position: relative;
+    width: min(860px, 98vw);
+    height: min(480px, 54vw);
+    flex-shrink: 0;
+  }
+
+  #officeBg {
+    width: 100%; height: 100%;
+    position: relative;
+    background: #0a0a0a;
+    overflow: hidden;
+    border: 2px solid #1a0a00;
+  }
+
+  /* walls / ceiling / floor */
+  .wall-left, .wall-right {
+    position: absolute; top: 0; bottom: 0; width: 12%;
+    background: linear-gradient(to right, #050505, #111);
+  }
+  .wall-right { right:0; background: linear-gradient(to left, #050505, #111); }
+  .wall-left  { left:0; }
+  .ceiling {
+    position: absolute; top:0; left:0; right:0; height:18%;
+    background: linear-gradient(to bottom, #030303, #0d0b0a);
+  }
+  .floor {
+    position: absolute; bottom:0; left:0; right:0; height:15%;
+    background: linear-gradient(to top, #050303, #100a07);
+  }
+  /* desk */
+  .desk {
+    position: absolute; bottom: 15%; left: 10%; right: 10%; height: 12%;
+    background: linear-gradient(to bottom, #2a1a08, #1a0e04);
+    border-top: 3px solid #3d2010;
+    border-radius: 4px 4px 0 0;
+  }
+  /* fan */
+  .fan {
+    position: absolute; top: 20%; left: 50%; transform: translateX(-50%);
+    width: 6%; padding-top: 6%;
+    border-radius: 50%;
+    background: radial-gradient(circle, #333 30%, #111 100%);
+    animation: spin 1s linear infinite;
+  }
+  /* vents */
+  .vent-left, .vent-right {
+    position: absolute; top: 50%; transform: translateY(-50%);
+    width: 7%; height: 16%;
+    background: repeating-linear-gradient(
+      0deg, #1a1a1a 0px, #1a1a1a 4px, #333 4px, #333 8px
+    );
+    border: 2px solid #333;
+  }
+  .vent-left  { left: 12%; }
+  .vent-right { right: 12%; }
+
+  /* ANIMATRONICS */
+  .animatronic {
+    position: absolute;
+    font-size: clamp(60px, 10vw, 110px);
+    transition: opacity .3s, transform .5s;
+    filter: brightness(.4) saturate(.5);
+    user-select: none;
+    pointer-events: none;
+  }
+  .animatronic.visible { filter: brightness(.9) saturate(1); }
+
+  #freddy  { bottom: 20%; left: 50%; transform: translateX(-50%); }
+  #bonnie  { bottom: 20%; left: 13%; }
+  #chica   { bottom: 20%; right: 13%; }
+  #foxy    { bottom: 20%; left: 13%; opacity:0; }
+
+  /* doors */
+  .door-btn {
+    position: absolute; bottom: 26%; width: 7%; padding-top: 22%;
+    cursor: pointer; z-index: 10;
+    display: flex; flex-direction: column; align-items: center;
+    gap: 4px;
+  }
+  #doorBtnLeft  { left: 5%; }
+  #doorBtnRight { right: 5%; }
+
+  .door-panel {
+    position: absolute; top: 18%; width: 7%;
+    height: 59%; z-index: 5;
+    transition: transform .4s ease;
+  }
+  #doorLeft  { left: 12%; background: linear-gradient(to right, #1c1c1c, #2a2a2a); border-right: 3px solid #444; transform: scaleY(0); transform-origin: bottom; }
+  #doorRight { right: 12%; background: linear-gradient(to left, #1c1c1c, #2a2a2a); border-left: 3px solid #444; transform: scaleY(0); transform-origin: bottom; }
+  .door-panel.closed { transform: scaleY(1); }
+
+  .door-label {
+    font-family: 'Creepster', cursive;
+    font-size: clamp(.5rem, 1.5vw, .85rem);
+    color: #884400; letter-spacing: 1px;
+    text-align: center; line-height: 1.2;
+    margin-top: 4px;
+  }
+  .door-icon { font-size: clamp(1rem, 2.5vw, 1.6rem); }
+
+  /* camera overlay */
+  #camOverlay {
+    position: absolute; inset: 0;
+    background: rgba(0,40,0,.85);
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    z-index: 20; opacity: 0; pointer-events: none;
+    transition: opacity .3s;
+    font-family: 'Creepster', cursive;
+  }
+  #camOverlay.active { opacity: 1; pointer-events: all; }
+  #camFeed {
+    width: 80%; height: 70%;
+    border: 2px solid #00ff44;
+    background: #001a00;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 4rem;
+    position: relative;
+    overflow: hidden;
+  }
+  #camFeed::after {
+    content: '';
+    position: absolute; inset: 0;
+    background: repeating-linear-gradient(0deg, rgba(0,255,60,.03) 0px, transparent 2px, transparent 4px);
+    pointer-events: none;
+  }
+  #camLabel {
+    color: #00ff44; font-size: clamp(.8rem, 2vw, 1.2rem);
+    margin-top: .5em; letter-spacing: 3px;
+  }
+  .cam-btns { display: flex; gap: .5em; margin-top: .5em; flex-wrap: wrap; justify-content: center; }
+  .cam-btn {
+    padding: .3em .8em; background: transparent;
+    border: 1px solid #00ff44; color: #00ff44;
+    font-family: 'Creepster', cursive; font-size: clamp(.6rem, 1.5vw, .9rem);
+    cursor: pointer; transition: all .2s; letter-spacing: 1px;
+  }
+  .cam-btn:hover, .cam-btn.active { background: #00ff44; color: #000; }
+
+  /* HUD */
+  #hud {
+    display: flex; width: min(860px, 98vw);
+    justify-content: space-between; align-items: center;
+    padding: .4em .8em;
+    background: #050303;
+    border-top: 1px solid #1a0a00;
+    flex-shrink: 0;
+    flex-wrap: wrap; gap: .3em;
+  }
+  .hud-block { display: flex; flex-direction: column; align-items: center; min-width: 80px; }
+  .hud-label { color: #552200; font-size: clamp(.55rem, 1.2vw, .7rem); letter-spacing: 2px; text-transform: uppercase; }
+  .hud-val   { color: #cc5500; font-family: 'Creepster', cursive; font-size: clamp(.9rem, 2.5vw, 1.4rem); }
+
+  /* power bar */
+  #powerBar { width: 80px; height: 8px; background: #1a0a00; border-radius: 4px; overflow: hidden; margin-top: 2px; }
+  #powerFill { height: 100%; background: #ff4400; transition: width .5s; border-radius: 4px; }
+
+  /* cam button */
+  #camToggle {
+    padding: .4em 1.2em;
+    background: transparent; border: 2px solid #00ff44;
+    color: #00ff44; font-family: 'Creepster', cursive;
+    font-size: clamp(.7rem, 2vw, 1rem);
+    cursor: pointer; letter-spacing: 2px; transition: all .3s;
+  }
+  #camToggle:hover { background: #00ff44; color: #000; }
+
+  /* JUMPCARE */
+  #jumpscareScreen {
+    background: #000; z-index: 100;
+  }
+  #jumpscareEmoji {
+    font-size: clamp(8rem, 20vw, 16rem);
+    animation: shake .08s infinite;
+    filter: saturate(3) brightness(2);
+  }
+  #jumpscareText {
+    font-family: 'Creepster', cursive;
+    font-size: clamp(1.5rem, 4vw, 3rem);
+    color: #ff0000; letter-spacing: 4px;
+    text-shadow: 0 0 20px #ff0000;
+    margin-top: .5em;
+    animation: flicker 0.2s infinite;
+  }
+
+  /* WIN */
+  #winScreen { background: radial-gradient(ellipse, #001a00, #000); }
+  #winScreen h2 {
+    font-family: 'Creepster', cursive;
+    font-size: clamp(2rem, 5vw, 4rem);
+    color: #00ff44; text-shadow: 0 0 20px #00ff44;
+    margin-bottom: .5em;
+  }
+  #winScreen p { color: #88aa88; font-size: 1rem; margin: .3em 0; }
+
+  /* noise overlay */
+  #noise {
+    position: fixed; inset: 0; z-index: 200;
+    pointer-events: none; opacity: .04;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='4'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    animation: noiseShift 0.1s steps(1) infinite;
+  }
+
+  /* flash overlay */
+  #flash {
+    position: fixed; inset: 0; z-index: 150;
+    background: #fff; opacity: 0; pointer-events: none;
+    transition: opacity .05s;
+  }
+
+  /* KEYFRAMES */
+  @keyframes flicker {
+    0%,19%,21%,23%,25%,54%,56%,100% { opacity:1; }
+    20%,24%,55% { opacity:.4; }
+  }
+  @keyframes spin { to { transform: translateX(-50%) rotate(360deg); } }
+  @keyframes shake {
+    0%   { transform: translate(-4px,-4px) rotate(-2deg); }
+    25%  { transform: translate( 4px, 4px) rotate( 2deg); }
+    50%  { transform: translate(-4px, 4px) rotate( 2deg); }
+    75%  { transform: translate( 4px,-4px) rotate(-2deg); }
+    100% { transform: translate(-4px,-4px) rotate(-2deg); }
+  }
+  @keyframes noiseShift {
+    0%   { background-position: 0 0; }
+    10%  { background-position: -5% -10%; }
+    30%  { background-position: 3%  5%; }
+    50%  { background-position:-10%  8%; }
+    70%  { background-position: 8% -5%; }
+    100% { background-position: 0 0; }
+  }
+  @keyframes slideIn {
+    from { transform: translateX(-120%); opacity: 0; }
+    to   { transform: translateX(0);    opacity: 1; }
+  }
+
+  /* alert */
+  #alert {
+    position: fixed; top: 1em; left: 50%; transform: translateX(-50%);
+    background: #1a0000; border: 1px solid #ff2200; color: #ff5500;
+    padding: .4em 1.4em; font-size: .85rem; letter-spacing: 2px;
+    z-index: 300; opacity: 0; transition: opacity .3s;
+    white-space: nowrap; border-radius: 2px;
+  }
+  #alert.show { opacity: 1; }
+
+  /* mobile hint */
+  .hint { color:#333; font-size:.7rem; margin-top:1.5em; letter-spacing:2px; }
+</style>
+</head>
+<body>
+
+<div id="noise"></div>
+<div id="flash"></div>
+<div id="alert"></div>
+
+<!-- ══ TITLE ══ -->
+<div id="titleScreen" class="screen">
+  <h1>FIVE NIGHTS AT<br>FREDDY'S</h1>
+  <h2>2 D</h2>
+  <button class="btn" onclick="startGame()">▶ COMMENCER LA NUIT</button>
+  <button class="btn" onclick="showCredits()">COMMENT JOUER</button>
+  <p class="lore">
+    Bienvenue au Freddy Fazbear's Pizza.<br>
+    Vous êtes le gardien de nuit — minuit à 6h du matin.<br>
+    Les animatroniques… <em>bougent la nuit.</em><br>
+    Gérez votre énergie, surveillez les caméras, fermez les portes.
+  </p>
+  <p class="hint">[ click COMMENCER ]</p>
+</div>
+
+<!-- ══ HOW TO PLAY ══ -->
+<div id="howtoScreen" class="screen hidden">
+  <h1 style="font-family:'Creepster',cursive;color:#cc4400;font-size:2.5rem;margin-bottom:1em;">COMMENT JOUER</h1>
+  <div style="color:#aa7744;max-width:420px;line-height:2;font-size:.95rem;text-align:left;">
+    📷 <b style="color:#dd8844">CAMÉRAS</b> — Surveiller où sont les animatroniques<br>
+    🚪 <b style="color:#dd8844">PORTES</b> — Fermer si un animatronique est dans le couloir<br>
+    ⚡ <b style="color:#dd8844">ÉNERGIE</b> — Chaque action consomme de l'énergie<br>
+    🌙 <b style="color:#dd8844">NUIT</b> — Survivre jusqu'à 6h du matin (90 secondes)<br>
+    <br>
+    <span style="color:#ff4444">⚠ Si l'énergie tombe à 0 → les lumières s'éteignent → GAME OVER</span><br>
+    <span style="color:#ff4444">⚠ Si un animatronique entre dans le bureau → JUMPSCARE</span>
+  </div>
+  <button class="btn" style="margin-top:2em" onclick="showTitle()">← RETOUR</button>
+</div>
+
+<!-- ══ GAME ══ -->
+<div id="gameScreen" class="screen hidden">
+  <div id="officeWrapper">
+    <div id="officeBg">
+      <div class="ceiling"></div>
+      <div class="wall-left"></div>
+      <div class="wall-right"></div>
+      <div class="floor"></div>
+      <div class="desk"></div>
+      <div class="fan"></div>
+      <div class="vent-left"></div>
+      <div class="vent-right"></div>
+
+      <!-- doors -->
+      <div class="door-panel" id="doorLeft"></div>
+      <div class="door-panel" id="doorRight"></div>
+
+      <!-- animatronics -->
+      <div class="animatronic" id="freddy">🐻</div>
+      <div class="animatronic" id="bonnie">🐰</div>
+      <div class="animatronic" id="chica">🐥</div>
+      <div class="animatronic" id="foxy">🦊</div>
+
+      <!-- door buttons -->
+      <div class="door-btn" id="doorBtnLeft" onclick="toggleDoor('left')">
+        <span class="door-icon">🚪</span>
+        <span class="door-label" id="leftDoorLabel">FERMER</span>
+      </div>
+      <div class="door-btn" id="doorBtnRight" onclick="toggleDoor('right')">
+        <span class="door-icon">🚪</span>
+        <span class="door-label" id="rightDoorLabel">FERMER</span>
+      </div>
+
+      <!-- camera overlay -->
+      <div id="camOverlay">
+        <div id="camFeed">
+          <span id="camEmoji" style="font-size:5rem;">📷</span>
+        </div>
+        <div id="camLabel">CAMERA 1A — SHOW STAGE</div>
+        <div class="cam-btns">
+          <button class="cam-btn active" onclick="switchCam(0)">1A</button>
+          <button class="cam-btn" onclick="switchCam(1)">1B</button>
+          <button class="cam-btn" onclick="switchCam(2)">2A</button>
+          <button class="cam-btn" onclick="switchCam(3)">3</button>
+          <button class="cam-btn" onclick="switchCam(4)">4B</button>
+          <button class="cam-btn" onclick="switchCam(5)">HALL G</button>
+          <button class="cam-btn" onclick="switchCam(6)">HALL D</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- HUD -->
+  <div id="hud">
+    <div class="hud-block">
+      <span class="hud-label">HEURE</span>
+      <span class="hud-val" id="hudTime">12 AM</span>
+    </div>
+    <div class="hud-block">
+      <span class="hud-label">NUIT</span>
+      <span class="hud-val" id="hudNight">1</span>
+    </div>
+    <div class="hud-block">
+      <span class="hud-label">ÉNERGIE</span>
+      <span class="hud-val" id="hudPower">100%</span>
+      <div id="powerBar"><div id="powerFill" style="width:100%"></div></div>
+    </div>
+    <button id="camToggle" onclick="toggleCam()">📷 CAMÉRAS</button>
+    <div class="hud-block">
+      <span class="hud-label">ALERTE</span>
+      <span class="hud-val" id="hudAlert" style="font-size:.9rem;">—</span>
+    </div>
+  </div>
+</div>
+
+<!-- ══ JUMPSCARE ══ -->
+<div id="jumpscareScreen" class="screen hidden">
+  <div id="jumpscareEmoji">🐻</div>
+  <div id="jumpscareText">IT'S ME</div>
+  <button class="btn" style="margin-top:2em;animation:none;" onclick="showTitle()">RECOMMENCER</button>
+</div>
+
+<!-- ══ WIN ══ -->
+<div id="winScreen" class="screen hidden">
+  <h2>🌅 6 HEURES DU MATIN</h2>
+  <p style="color:#00ff44;font-size:1.5rem;font-family:'Creepster',cursive;letter-spacing:3px;">VOUS AVEZ SURVÉCU !</p>
+  <p id="winStats" style="color:#669966;margin-top:1em;font-size:.9rem;"></p>
+  <button class="btn" style="margin-top:2em;border-color:#00ff44;color:#00ff44;" onclick="startGame()">NUIT SUIVANTE</button>
+  <button class="btn" onclick="showTitle()">MENU</button>
+</div>
+
+<script>
+// ─── STATE ───────────────────────────────────────────────────────────────────
+let state = {
+  running: false,
+  night: 1,
+  hour: 0,          // 0=12AM … 6=6AM
+  power: 100,
+  doorLeft: false,
+  doorRight: false,
+  camOpen: false,
+  currentCam: 0,
+  elapsed: 0,        // seconds
+  nightDuration: 90, // seconds per night
+  survived: false,
+
+  animatronics: {
+    freddy: { level:1, pos:0, emoji:'🐻', name:'Freddy',  side:'front' },
+    bonnie: { level:2, pos:0, emoji:'🐰', name:'Bonnie',  side:'left'  },
+    chica:  { level:2, pos:0, emoji:'🐥', name:'Chica',   side:'right' },
+    foxy:   { level:1, pos:0, emoji:'🦊', name:'Foxy',    side:'left'  },
+  },
+  // positions: 0=stage,1=hall,2=door,3=office
+};
+
+const POSITIONS = [
+  ['SHOW STAGE','🎪'],
+  ['COULOIR',   '🚶'],
+  ['DEVANT LA PORTE','⚠️'],
+  ['BUREAU',    '😱'],
+];
+
+const CAM_INFO = [
+  { label:'1A — SHOW STAGE',  emoji:'🎭' },
+  { label:'1B — DINING AREA', emoji:'🍕' },
+  { label:'2A — W.CORRIDOR',  emoji:'🌑' },
+  { label:'3  — SUPPLY',      emoji:'📦' },
+  { label:'4B — E.CORRIDOR',  emoji:'🌑' },
+  { label:'HALL G',           emoji:'👁️'  },
+  { label:'HALL D',           emoji:'👁️'  },
+];
+
+const HOURS = ['12 AM','1 AM','2 AM','3 AM','4 AM','5 AM','6 AM'];
+
+let gameLoop = null;
+let lastTick = null;
+let alertTimeout = null;
+
+// ─── SCREENS ─────────────────────────────────────────────────────────────────
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.add('hidden'));
+  document.getElementById(id).classList.remove('hidden');
+}
+function showTitle()   { stopGame(); showScreen('titleScreen'); }
+function showCredits() { showScreen('howtoScreen'); }
+
+// ─── GAME START ───────────────────────────────────────────────────────────────
+function startGame() {
+  const s = state;
+  s.running    = true;
+  s.hour       = 0;
+  s.power      = 100;
+  s.doorLeft   = false;
+  s.doorRight  = false;
+  s.camOpen    = false;
+  s.currentCam = 0;
+  s.elapsed    = 0;
+  s.survived   = false;
+  s.nightDuration = Math.max(60, 90 - (s.night - 1) * 5);
+
+  // scale AI levels with night
+  s.animatronics.freddy.level = Math.min(5, s.night);
+  s.animatronics.bonnie.level = Math.min(5, s.night + 1);
+  s.animatronics.chica.level  = Math.min(5, s.night + 1);
+  s.animatronics.foxy.level   = Math.min(4, Math.floor(s.night * 0.8));
+
+  for (const key in s.animatronics) s.animatronics[key].pos = 0;
+
+  // reset UI
+  setDoorUI('left',  false);
+  setDoorUI('right', false);
+  closeCamUI();
+  showScreen('gameScreen');
+  updateHUD();
+
+  lastTick = performance.now();
+  gameLoop = requestAnimationFrame(tick);
+}
+
+function stopGame() {
+  state.running = false;
+  if (gameLoop) { cancelAnimationFrame(gameLoop); gameLoop = null; }
+}
+
+// ─── MAIN LOOP ────────────────────────────────────────────────────────────────
+function tick(now) {
+  if (!state.running) return;
+  const dt = (now - lastTick) / 1000;
+  lastTick = now;
+
+  state.elapsed += dt;
+
+  // power drain: base + door costs + cam cost
+  const drain = (0.8 + (state.doorLeft?.5:0) + (state.doorRight?.5:0) + (state.camOpen?.3:0)) * dt;
+  state.power = Math.max(0, state.power - drain);
+
+  // hour update
+  state.hour = Math.floor((state.elapsed / state.nightDuration) * 6);
+  if (state.hour >= 6) { winGame(); return; }
+
+  // AI movement every ~4-8s randomly
+  if (Math.random() < 0.008 * dt * 60) moveAnimatronics();
+
+  // check office invasion
+  if (!checkSafety()) return;
+
+  // power out
+  if (state.power <= 0) { powerOut(); return; }
+
+  updateHUD();
+  updateAnimatronicVisuals();
+  gameLoop = requestAnimationFrame(tick);
+}
+
+// ─── AI MOVEMENT ─────────────────────────────────────────────────────────────
+function moveAnimatronics() {
+  const s = state;
+  for (const key in s.animatronics) {
+    const a = s.animatronics[key];
+    const chance = (a.level / 5) * 0.35;
+    if (Math.random() < chance) {
+      if (a.pos < 3) {
+        a.pos++;
+        if (a.pos === 2) showAlertMsg(`⚠️ ${a.name} est devant la porte !`);
+      }
+    }
+  }
+}
+
+// ─── SAFETY CHECK ────────────────────────────────────────────────────────────
+function checkSafety() {
+  const s = state;
+  for (const key in s.animatronics) {
+    const a = s.animatronics[key];
+    if (a.pos === 3) {
+      // already in office → game over
+      triggerJumpscare(a.emoji, a.name);
+      return false;
+    }
+    if (a.pos === 2) {
+      // at door — blocked?
+      const doorClosed = (a.side === 'left' && s.doorLeft) || (a.side === 'right' && s.doorRight) || a.side === 'front';
+      if (!doorClosed) {
+        // enters office on next tick if door not closed in time
+        if (Math.random() < 0.015) {
+          a.pos = 3;
+          triggerJumpscare(a.emoji, a.name);
+          return false;
+        }
+      }
+    }
+  }
+  return true;
+}
+
+// ─── JUMPSCARE ────────────────────────────────────────────────────────────────
+function triggerJumpscare(emoji, name) {
+  stopGame();
+  flashWhite();
+  setTimeout(() => {
+    document.getElementById('jumpscareEmoji').textContent = emoji;
+    document.getElementById('jumpscareText').textContent  = name.toUpperCase() + ' IS COMING FOR YOU';
+    showScreen('jumpscareScreen');
+  }, 100);
+}
+
+function flashWhite() {
+  const f = document.getElementById('flash');
+  f.style.opacity = '1';
+  setTimeout(() => f.style.opacity = '0', 200);
+}
+
+// ─── POWER OUT ───────────────────────────────────────────────────────────────
+function powerOut() {
+  stopGame();
+  showAlertMsg('⚡ PLUS D\'ÉNERGIE…');
+  setTimeout(() => triggerJumpscare('🐻', 'Freddy'), 3000);
+}
+
+// ─── WIN ─────────────────────────────────────────────────────────────────────
+function winGame() {
+  stopGame();
+  const leftPower = Math.round(state.power);
+  document.getElementById('winStats').textContent = `Énergie restante : ${leftPower}%  |  Nuit ${state.night} complétée`;
+  state.night++;
+  showScreen('winScreen');
+}
+
+// ─── DOORS ───────────────────────────────────────────────────────────────────
+function toggleDoor(side) {
+  if (!state.running) return;
+  if (side === 'left') {
+    state.doorLeft = !state.doorLeft;
+    setDoorUI('left', state.doorLeft);
+  } else {
+    state.doorRight = !state.doorRight;
+    setDoorUI('right', state.doorRight);
+  }
+}
+function setDoorUI(side, closed) {
+  document.getElementById('door' + (side==='left'?'Left':'Right')).classList.toggle('closed', closed);
+  document.getElementById(side + 'DoorLabel').textContent = closed ? 'OUVRIR' : 'FERMER';
+}
+
+// ─── CAMERA ──────────────────────────────────────────────────────────────────
+function toggleCam() {
+  if (!state.running) return;
+  state.camOpen = !state.camOpen;
+  state.camOpen ? openCamUI() : closeCamUI();
+}
+function openCamUI() {
+  document.getElementById('camOverlay').classList.add('active');
+  document.getElementById('camToggle').textContent = '❌ FERMER';
+  updateCamFeed();
+}
+function closeCamUI() {
+  document.getElementById('camOverlay').classList.remove('active');
+  document.getElementById('camToggle').textContent = '📷 CAMÉRAS';
+}
+function switchCam(idx) {
+  state.currentCam = idx;
+  document.querySelectorAll('.cam-btn').forEach((b,i) => b.classList.toggle('active', i===idx));
+  updateCamFeed();
+}
+function updateCamFeed() {
+  const cam = CAM_INFO[state.currentCam];
+  document.getElementById('camLabel').textContent = 'CAMÉRA ' + cam.label;
+  // show any animatronic on this cam
+  let emoji = cam.emoji;
+  let found = '';
+  for (const key in state.animatronics) {
+    const a = state.animatronics[key];
+    // rough cam mapping
+    const camMap = { freddy:[0,1], bonnie:[2,5], chica:[4,6], foxy:[3] };
+    if (camMap[key].includes(state.currentCam) && a.pos >= 1 && a.pos < 3) {
+      emoji = a.emoji; found = a.name;
+    }
+  }
+  document.getElementById('camEmoji').textContent = emoji;
+  document.getElementById('camEmoji').style.filter = found ? 'none' : 'brightness(.3)';
+}
+
+// ─── HUD ─────────────────────────────────────────────────────────────────────
+function updateHUD() {
+  document.getElementById('hudTime').textContent  = HOURS[Math.min(state.hour, 6)];
+  document.getElementById('hudNight').textContent = state.night;
+  const p = Math.round(state.power);
+  document.getElementById('hudPower').textContent = p + '%';
+  document.getElementById('powerFill').style.width = p + '%';
+  document.getElementById('powerFill').style.background =
+    p > 60 ? '#44cc44' : p > 30 ? '#ccaa00' : '#ff4400';
+
+  // alert in hud
+  let alertTxt = '—';
+  for (const key in state.animatronics) {
+    if (state.animatronics[key].pos === 2) alertTxt = '⚠️ PORTE !';
+  }
+  document.getElementById('hudAlert').textContent = alertTxt;
+  document.getElementById('hudAlert').style.color = alertTxt.includes('⚠') ? '#ff4400' : '#444';
+}
+
+// ─── ANIMATRONIC VISUALS ──────────────────────────────────────────────────────
+function updateAnimatronicVisuals() {
+  const s = state;
+  // Freddy: center
+  updateEl('freddy', s.animatronics.freddy.pos, 'bottom:20%;left:50%;transform:translateX(-50%)', s.camOpen);
+  // Bonnie: left
+  updateEl('bonnie', s.animatronics.bonnie.pos, 'bottom:20%;left:13%', s.camOpen);
+  // Chica: right
+  updateEl('chica',  s.animatronics.chica.pos,  'bottom:20%;right:13%', s.camOpen);
+  // Foxy: left (comes from dark)
+  updateEl('foxy',   s.animatronics.foxy.pos,   'bottom:20%;left:13%', s.camOpen || s.animatronics.foxy.pos < 2);
+}
+
+function updateEl(id, pos, baseStyle, hide) {
+  const el = document.getElementById(id);
+  el.style.opacity = (hide && pos < 2) ? '0' : pos === 0 ? '.08' : pos === 1 ? '.3' : pos === 2 ? '1' : '0';
+  el.style.filter = pos >= 2 ? 'brightness(1.3) saturate(1.5) drop-shadow(0 0 12px red)' : 'brightness(.5)';
+}
+
+// ─── ALERT MSG ────────────────────────────────────────────────────────────────
+function showAlertMsg(msg) {
+  const el = document.getElementById('alert');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(alertTimeout);
+  alertTimeout = setTimeout(() => el.classList.remove('show'), 2500);
+}
+
+// ─── KEYBOARD ────────────────────────────────────────────────────────────────
+document.addEventListener('keydown', e => {
+  if (!state.running) return;
+  if (e.key === 'q' || e.key === 'Q') toggleDoor('left');
+  if (e.key === 'e' || e.key === 'E') toggleDoor('right');
+  if (e.key === 'c' || e.key === 'C') toggleCam();
+});
+</script>
+</body>
+</html>
